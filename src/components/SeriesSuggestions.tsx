@@ -31,6 +31,7 @@ interface SeriesSuggestionsProps {
   onLoadMoreLive: () => Promise<number>;
   isLoadingLive: boolean;
   canLoadMoreLive: boolean;
+  onGoToMySeries?: () => void;
 }
 
 const PAGE_SIZE = 8;
@@ -47,6 +48,7 @@ export const SeriesSuggestions: React.FC<SeriesSuggestionsProps> = ({
   onLoadMoreLive,
   isLoadingLive,
   canLoadMoreLive,
+  onGoToMySeries,
 }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [showDismissed, setShowDismissed] = useState(false);
@@ -97,9 +99,18 @@ export const SeriesSuggestions: React.FC<SeriesSuggestionsProps> = ({
         {/* Status Summary & Dismissed Toggle */}
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <div className="font-mono text-xs text-[#8d8d99] flex items-center gap-3">
-            <span>
-              <span className="text-[#f5f2eb] font-semibold">{addedCount}</span> na lista
-            </span>
+            {onGoToMySeries && addedCount > 0 ? (
+              <button
+                onClick={onGoToMySeries}
+                className="px-3 py-1 rounded-full bg-[#e5b454]/15 hover:bg-[#e5b454] border border-[#e5b454]/30 text-[#f0cb7a] hover:text-[#08080a] font-semibold transition-colors cursor-pointer"
+              >
+                {addedCount} na Minha Lista →
+              </button>
+            ) : (
+              <span>
+                <span className="text-[#f5f2eb] font-semibold">{addedCount}</span> na lista
+              </span>
+            )}
             <span className="text-white/15">·</span>
             <span>
               <span className="text-emerald-400 font-semibold">{watchedCount}</span> assistidas
