@@ -8,34 +8,35 @@ import {
   RotateCcw,
   MoreHorizontal,
   Film,
-  Sparkles,
+  Tv,
+  LayoutGrid,
   X,
 } from 'lucide-react';
 
+export type NavTab = 'all' | 'movie' | 'series';
+
 interface NavbarProps {
-  activeSection: 'watchlist' | 'suggestions';
-  onChangeSection: (section: 'watchlist' | 'suggestions') => void;
+  activeTab: NavTab;
+  onChangeTab: (tab: NavTab) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onOpenAddModal: () => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onResetDefaults: () => void;
-  watchlistCount: number;
-  suggestionsAvailableCount: number;
+  counts: { all: number; movie: number; series: number };
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  activeSection,
-  onChangeSection,
+  activeTab,
+  onChangeTab,
   searchQuery,
   onSearchChange,
   onOpenAddModal,
   onExportJson,
   onImportJson,
   onResetDefaults,
-  watchlistCount,
-  suggestionsAvailableCount,
+  counts,
 }) => {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -59,6 +60,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
+  const tabs: { key: NavTab; label: string; count: number; icon: React.ComponentType<{ className?: string }> }[] = [
+    { key: 'all', label: 'Todos', count: counts.all, icon: LayoutGrid },
+    { key: 'movie', label: 'Filmes', count: counts.movie, icon: Film },
+    { key: 'series', label: 'Séries', count: counts.series, icon: Tv },
+  ];
+
   return (
     <header
       className={`fixed top-0 inset-x-0 z-40 transition-all duration-500 ${
@@ -71,7 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Brand */}
         <button
           onClick={() => {
-            onChangeSection('watchlist');
+            onChangeTab('all');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className="flex items-center gap-3 group shrink-0 cursor-pointer"
@@ -89,70 +96,45 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </button>
 
-        {/* Center section switcher */}
+        {/* Center Tabs: Todos / Filmes / Séries */}
         <nav className="hidden md:flex items-center gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08] backdrop-blur-md">
-          <button
-            onClick={() => {
-              onChangeSection('watchlist');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className={`relative px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-              activeSection === 'watchlist' ? 'text-[#08080a]' : 'text-[#c9c7c2] hover:text-white'
-            }`}
-          >
-            {activeSection === 'watchlist' && (
-              <motion.span
-                layoutId="nav-pill"
-                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full bg-[#f5f2eb]"
-              />
-            )}
-            <span className="relative z-10 flex items-center gap-1.5">
-              Minha Lista
-              <span
-                className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
-                  activeSection === 'watchlist'
-                    ? 'bg-[#08080a]/12 text-[#08080a]'
-                    : 'bg-white/10 text-[#9898a3]'
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                onClick={() => {
+                  onChangeTab(tab.key);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`relative px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  active ? 'text-[#08080a]' : 'text-[#c9c7c2] hover:text-white'
                 }`}
               >
-                {watchlistCount}
-              </span>
-            </span>
-          </button>
-
-          <button
-            onClick={() => {
-              onChangeSection('suggestions');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className={`relative px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-              activeSection === 'suggestions' ? 'text-[#08080a]' : 'text-[#c9c7c2] hover:text-white'
-            }`}
-          >
-            {activeSection === 'suggestions' && (
-              <motion.span
-                layoutId="nav-pill"
-                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full bg-[#e5b454]"
-              />
-            )}
-            <span className="relative z-10 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              Sugestões de Séries
-              {suggestionsAvailableCount > 0 && (
-                <span
-                  className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
-                    activeSection === 'suggestions'
-                      ? 'bg-[#08080a]/15 text-[#08080a]'
-                      : 'bg-[#e5b454]/15 text-[#e5b454]'
-                  }`}
-                >
-                  +{suggestionsAvailableCount}
+                {active && (
+                  <motion.span
+                    layoutId="nav-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className={`absolute inset-0 rounded-full ${
+                      tab.key === 'series' ? 'bg-[#e5b454]' : 'bg-[#f5f2eb]'
+                    }`}
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  <Icon className="w-3.5 h-3.5" />
+                  {tab.label}
+                  <span
+                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${
+                      active ? 'bg-[#08080a]/12 text-[#08080a]' : 'bg-white/10 text-[#9898a3]'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
                 </span>
-              )}
-            </span>
-          </button>
+              </button>
+            );
+          })}
         </nav>
 
         {/* Right Actions */}
@@ -260,28 +242,29 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Mobile section tabs */}
-      <div className="md:hidden px-5 mt-3 flex items-center gap-2">
-        <button
-          onClick={() => onChangeSection('watchlist')}
-          className={`flex-1 py-2 rounded-full text-xs font-medium border transition-colors ${
-            activeSection === 'watchlist'
-              ? 'bg-[#f5f2eb] text-[#08080a] border-[#f5f2eb]'
-              : 'bg-white/[0.04] text-[#c9c7c2] border-white/[0.08]'
-          }`}
-        >
-          Minha Lista ({watchlistCount})
-        </button>
-        <button
-          onClick={() => onChangeSection('suggestions')}
-          className={`flex-1 py-2 rounded-full text-xs font-medium border transition-colors ${
-            activeSection === 'suggestions'
-              ? 'bg-[#e5b454] text-[#08080a] border-[#e5b454]'
-              : 'bg-white/[0.04] text-[#c9c7c2] border-white/[0.08]'
-          }`}
-        >
-          Sugestões (+{suggestionsAvailableCount})
-        </button>
+      {/* Mobile tabs */}
+      <div className="md:hidden px-5 mt-3 grid grid-cols-3 gap-2">
+        {tabs.map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => {
+                onChangeTab(tab.key);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`py-2 rounded-full text-xs font-medium border transition-colors ${
+                active
+                  ? tab.key === 'series'
+                    ? 'bg-[#e5b454] text-[#08080a] border-[#e5b454]'
+                    : 'bg-[#f5f2eb] text-[#08080a] border-[#f5f2eb]'
+                  : 'bg-white/[0.04] text-[#c9c7c2] border-white/[0.08]'
+              }`}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          );
+        })}
       </div>
     </header>
   );
