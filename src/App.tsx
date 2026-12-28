@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
-import { Film, Search, CheckCircle2, Tv, Plus } from 'lucide-react';
+import { Film, Search, CheckCircle2, Tv, Plus, Undo2 } from 'lucide-react';
 import { MediaItem, ViewMode, WatchStatus } from './types';
 import { INITIAL_ITEMS, INITIAL_MOVIES, INITIAL_SERIES } from './data/mediaData';
 import { Navbar, NavTab } from './components/Navbar';
@@ -20,6 +20,16 @@ const VIEW_KEY = 'cinevault_view_mode_v1';
 interface ToastState {
   id: number;
   message: string;
+  undoLabel?: string;
+  onUndo?: () => void;
+}
+
+function saveToStorage(nextItems: MediaItem[]) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextItems));
+  } catch {
+    // ignore storage quota issues
+  }
 }
 
 export function App() {
@@ -64,12 +74,16 @@ export function App() {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
+  const updateItems = (updater: (prev: MediaItem[]) => MediaItem[]) => {
+    setItems((prev) => {
+      const next = updater(prev);
+      saveToStorage(next);
+      return next;
+    });
+  };
+
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // ignore storage quota issues
-    }
+    saveToStorage(items);
   }, [items]);
 
   useEffect(() => {
@@ -80,12 +94,12 @@ export function App() {
     }
   }, [viewMode]);
 
-  const showToast = (message: string) => {
+  const showToast = (message: string, undo?: { label: string; onClick: () => void }) => {
     const id = Date.now();
-    setToast({ id, message });
+    setToast({ id, message, undoLabel: undo?.label, onUndo: undo?.onClick });
     window.setTimeout(() => {
       setToast((curr) => (curr?.id === id ? null : curr));
-    }, 3000);
+    }, undo ? 4800 : 3000);
   };
 
   const handleChangeTab = (tab: NavTab) => {
@@ -124,18 +138,20 @@ export function App() {
   }, [items, activeTab]);
 
   const counts = useMemo<Record<FilterKey, number>>(() => {
+    const active = items.filter((i) => i.status !== 'watched');
     return {
-      all: items.length,
-      movie: items.filter((i) => i.type === 'movie').length,
-      series: items.filter((i) => i.type === 'series').length,
-      watchlist: items.filter((i) => i.status === 'watchlist').length,
-      watching: items.filter((i) => i.status === 'watching').length,
+      all: active.length,
+      movie: active.filter((i) => i.type === 'movie').length,
+      series: active.filter((i) => i.type === 'series').length,
+      watchlist: active.filter((i) => i.status === 'watchlist').length,
+      watching: active.filter((i) => i.status === 'watching').length,
       watched: items.filter((i) => i.status === 'watched').length,
     };
   }, [items]);
 
   const totalStats = useMemo(() => {
-    const rated = items.filter((i) => i.imdbRating > 0);
+    const active = items.filter((i) => i.status !== 'watched');
+    const rated = active.filter((i) => i.imdbRating > 0);
     const avg = rated.length
       ? (rated.reduce((acc, i) => acc + i.imdbRating, 0) / rated.length).toFixed(1)
       : '—';
@@ -150,11 +166,16 @@ export function App() {
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = items.filter((item) => {
-      if (filter === 'movie' && item.type !== 'movie') return false;
-      if (filter === 'series' && item.type !== 'series') return false;
-      if (filter === 'watchlist' && item.status !== 'watchlist') return false;
-      if (filter === 'watching' && item.status !== 'watching') return false;
-      if (filter === 'watched' && item.status !== 'watched') return false;
+      // Watched items leave the main list and appear ONLY in the "Já Vi" tab
+      if (filter === 'watched') {
+        if (item.status !== 'watched') return false;
+      } else {
+        if (item.status === 'watched') return false;
+        if (filter === 'movie' && item.type !== 'movie') return false;
+        if (filter === 'series' && item.type !== 'series') return false;
+        if (filter === 'watchlist' && item.status !== 'watchlist') return false;
+        if (filter === 'watching' && item.status !== 'watching') return false;
+      }
       if (selectedGenre !== 'all' && !item.genres.includes(selectedGenre)) return false;
       if (q) {
         const hay = [
@@ -198,15 +219,26 @@ export function App() {
   }, [items, filter, selectedGenre, searchQuery, sort]);
 
   const heroPool = useMemo(() => {
+    const activeItems = items.filter((i) => i.status !== 'watched');
+    const source = activeItems.length > 0 ? activeItems : items;
     if (activeTab === 'series') {
-      const series = items.filter((i) => i.type === 'series');
-      return series.length ? series : INITIAL_SERIES;
+      const series = source.filter((i) => i.type === 'series');
+      return series.length ? series : source;
     }
     if (activeTab === 'movie') {
-      const movies = items.filter((i) => i.type === 'movie');
-      return movies.length ? movies : INITIAL_MOVIES;
+      const movies = source.filter((i) => i.type === 'movie');
+      return movies.length ? movies : source;
     }
-    return items;
+    // In "Todos", mix movies & series so the 10s rotation cycles through BOTH!
+    const movies = source.filter((i) => i.type === 'movie');
+    const series = source.filter((i) => i.type === 'series');
+    const mixed: MediaItem[] = [];
+    const maxLen = Math.max(movies.length, series.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (movies[i]) mixed.push(movies[i]);
+      if (series[i]) mixed.push(series[i]);
+    }
+    return mixed.length ? mixed : INITIAL_ITEMS;
   }, [items, activeTab]);
 
   const featuredItem = useMemo(() => {
@@ -219,44 +251,70 @@ export function App() {
   }, [detailState, items]);
 
   const handleCycleStatus = (id: string) => {
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const next = cycleStatus(item.status);
-        const msg =
-          next === 'watched'
-            ? `"${item.titlePt}" marcado como Já Assisti`
-            : next === 'watching'
-            ? `"${item.titlePt}" marcado como Assistindo`
-            : `"${item.titlePt}" voltou para Quero Ver`;
-        showToast(msg);
-        return { ...item, status: next };
-      })
+    const target = items.find((i) => i.id === id);
+    if (!target) return;
+    const prevStatus = target.status;
+    const next = cycleStatus(prevStatus);
+    updateItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: next } : item))
     );
+    if (next === 'watched') {
+      showToast(`"${target.titlePt}" saiu da lista e foi salvo em Já Vi.`, {
+        label: 'Desfazer',
+        onClick: () => {
+          updateItems((prev) =>
+            prev.map((it) => (it.id === id ? { ...it, status: prevStatus } : it))
+          );
+          setToast(null);
+        },
+      });
+    } else if (next === 'watching') {
+      showToast(`"${target.titlePt}" salvo como Assistindo.`);
+    } else {
+      showToast(`"${target.titlePt}" voltou para Quero Ver.`);
+    }
   };
 
   const handleUpdateStatus = (id: string, status: WatchStatus) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
+    const target = items.find((i) => i.id === id);
+    if (!target) return;
+    const prevStatus = target.status;
+    updateItems((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
+    if (status === 'watched' && prevStatus !== 'watched') {
+      showToast(`"${target.titlePt}" saiu da lista e foi salvo em Já Vi.`, {
+        label: 'Desfazer',
+        onClick: () => {
+          updateItems((prev) =>
+            prev.map((it) => (it.id === id ? { ...it, status: prevStatus } : it))
+          );
+          setToast(null);
+        },
+      });
+    } else if (prevStatus === 'watched' && status !== 'watched') {
+      showToast(`"${target.titlePt}" voltou para a lista.`);
+    }
   };
 
   const handleUpdatePersonalRating = (id: string, rating: number) => {
-    setItems((prev) =>
+    updateItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, personalRating: rating } : item))
     );
   };
 
   const handleUpdateUserNote = (id: string, note: string) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, userNote: note } : item)));
+    updateItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, userNote: note } : item))
+    );
   };
 
   const handleRemoveItem = (id: string) => {
     const target = items.find((i) => i.id === id);
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    updateItems((prev) => prev.filter((item) => item.id !== id));
     if (target) showToast(`"${target.titlePt}" removida da lista.`);
   };
 
   const handleAddCustom = (newItem: MediaItem) => {
-    setItems((prev) => [newItem, ...prev]);
+    updateItems((prev) => [newItem, ...prev]);
     setFeaturedId(newItem.id);
     if (newItem.type === 'series') {
       setActiveTab('series');
@@ -267,7 +325,7 @@ export function App() {
     }
     setSelectedGenre('all');
     setSearchQuery('');
-    showToast(`"${newItem.titlePt}" adicionada ao acervo!`);
+    showToast(`"${newItem.titlePt}" adicionada e salva no acervo!`);
   };
 
   const handleExportJson = () => {
@@ -311,7 +369,14 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#08080a] text-[#f5f2eb] relative">
+      <div className="min-h-screen text-[#f5f2eb] relative">
+        {/* Atmospheric blurred gradient orbs going brighter toward bottom */}
+        <div className="ambient-backdrop" aria-hidden="true">
+          <div className="ambient-orb-1" />
+          <div className="ambient-orb-2" />
+          <div className="ambient-orb-3" />
+        </div>
+
         {/* Film grain texture */}
         <div className="film-grain" aria-hidden="true" />
 
@@ -336,6 +401,7 @@ export function App() {
             onSelectFeatured={setFeaturedId}
             onOpenDetail={(item, autoplay = false) => setDetailState({ item, autoplay })}
             onCycleStatus={handleCycleStatus}
+            paused={Boolean(detailState) || addModalOpen}
             totalStats={totalStats}
           />
         )}
@@ -477,17 +543,17 @@ export function App() {
         </main>
 
         {/* Minimal Footer */}
-        <footer className="border-t border-white/[0.07] py-10 px-5 md:px-10">
-          <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#737380]">
+        <footer className="relative z-10 border-t border-white/[0.12] py-10 px-5 md:px-10">
+          <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#c2c7d4]">
             <div className="flex items-center gap-2.5">
               <Film className="w-4 h-4 text-[#e5b454]" />
-              <span className="font-editorial text-lg text-[#e5e2dc]">
+              <span className="font-editorial text-lg text-[#f5f2eb]">
                 Cine<span className="italic text-[#e5b454]">Vault</span>
               </span>
               <span>· Apenas os filmes & séries que você escolheu</span>
             </div>
-            <span className="font-mono text-[11px] text-[#6e6e78]">
-              Salvo localmente · Busca automática via TVMaze & iTunes BR
+            <span className="font-mono text-[11px] text-[#aeb4c4]">
+              Status salvo automaticamente no navegador · TVMaze & iTunes BR
             </span>
           </div>
         </footer>
@@ -520,10 +586,19 @@ export function App() {
               initial={{ opacity: 0, y: 24, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.96 }}
-              className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] px-5 py-3 rounded-full bg-[#181a22]/95 border border-[#e5b454]/40 backdrop-blur-xl shadow-2xl flex items-center gap-2.5 text-xs font-medium text-[#f5f2eb] max-w-[92vw]"
+              className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] pl-4 pr-3 py-2.5 rounded-full bg-[#181d2c]/95 border border-[#e5b454]/40 backdrop-blur-xl shadow-2xl flex items-center gap-3 text-xs font-medium text-[#f5f2eb] max-w-[92vw]"
             >
               <CheckCircle2 className="w-4 h-4 text-[#e5b454] shrink-0" />
               <span className="truncate">{toast.message}</span>
+              {toast.undoLabel && toast.onUndo && (
+                <button
+                  onClick={toast.onUndo}
+                  className="px-3 py-1 rounded-full bg-white/[0.12] hover:bg-[#e5b454] text-[#f5f2eb] hover:text-[#08080a] text-[11px] font-semibold shrink-0 cursor-pointer transition-colors flex items-center gap-1"
+                >
+                  <Undo2 className="w-3 h-3" />
+                  {toast.undoLabel}
+                </button>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

@@ -27,7 +27,7 @@ export const EditorialView: React.FC<EditorialViewProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98 }}
             transition={{ duration: 0.38, delay: Math.min(idx * 0.05, 0.3), ease: [0.22, 1, 0.36, 1] }}
-            className="group relative rounded-3xl overflow-hidden bg-[#101116] border border-white/[0.08] hover:border-[#e5b454]/30 transition-all duration-500 flex flex-col sm:flex-row"
+            className="group relative rounded-3xl overflow-hidden bg-[#121622]/70 backdrop-blur-xl border border-white/[0.11] hover:border-[#e5b454]/35 transition-all duration-500 flex flex-col sm:flex-row shadow-xl shadow-black/25"
           >
             {/* Soft ambient tint behind card */}
             <img

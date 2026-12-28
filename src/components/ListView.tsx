@@ -16,7 +16,7 @@ export const ListView: React.FC<ListViewProps> = ({
   onCycleStatus,
 }) => {
   return (
-    <div className="rounded-3xl bg-[#0e0f14] border border-white/[0.08] overflow-hidden">
+    <div className="rounded-3xl bg-[#121622]/68 backdrop-blur-xl border border-white/[0.11] overflow-hidden shadow-xl shadow-black/25">
       {/* Header Row (Desktop) */}
       <div className="hidden md:grid grid-cols-12 gap-4 px-6 py-3.5 border-b border-white/[0.08] font-mono text-[10px] uppercase tracking-[0.18em] text-[#70707c]">
         <div className="col-span-1">#</div>

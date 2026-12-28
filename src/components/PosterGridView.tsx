@@ -120,7 +120,7 @@ export const PosterGridView: React.FC<PosterGridViewProps> = ({
                   {item.titlePt}
                 </h3>
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-[#8d8d99]">
+              <div className="flex items-center gap-2 text-[11px] text-[#aeb4c4]">
                 <span className="font-mono tabular-nums">{item.year}</span>
                 <span>•</span>
                 <span className="truncate">{item.genres[0]}</span>
@@ -130,7 +130,7 @@ export const PosterGridView: React.FC<PosterGridViewProps> = ({
                   {item.runtimeLabel.split('·')[0].trim()}
                 </span>
               </div>
-              <p className="text-xs text-[#797985] line-clamp-2 leading-relaxed pt-0.5">
+              <p className="text-xs text-[#c2c7d4] line-clamp-2 leading-relaxed pt-0.5">
                 {item.synopsis}
               </p>
             </div>

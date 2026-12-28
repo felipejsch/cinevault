@@ -1,6 +1,17 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Info, Star, Clock, Sparkles, Check, Eye } from 'lucide-react';
+import {
+  Play,
+  Info,
+  Star,
+  Clock,
+  Sparkles,
+  Check,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
+  Tv,
+} from 'lucide-react';
 import { MediaItem } from '../types';
 import { getPlatformStyle, STATUS_META, getFallbackPosterSvg, formatTotalHours } from '../utils/format';
 
@@ -10,6 +21,7 @@ interface HeroSpotlightProps {
   onSelectFeatured: (id: string) => void;
   onOpenDetail: (item: MediaItem, autoplayTrailer?: boolean) => void;
   onCycleStatus: (id: string) => void;
+  paused?: boolean;
   totalStats: {
     movies: number;
     series: number;
@@ -18,19 +30,59 @@ interface HeroSpotlightProps {
   };
 }
 
+const ROTATION_MS = 10000;
+
 export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
   items,
   featuredItem,
   onSelectFeatured,
   onOpenDetail,
   onCycleStatus,
+  paused = false,
   totalStats,
 }) => {
+  const [hovered, setHovered] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  const currentIdx = Math.max(
+    0,
+    items.findIndex((i) => i.id === featuredItem.id)
+  );
+
+  const goPrev = () => {
+    if (items.length <= 1) return;
+    const prev = items[(currentIdx - 1 + items.length) % items.length];
+    onSelectFeatured(prev.id);
+    setTick((t) => t + 1);
+  };
+
+  const goNext = () => {
+    if (items.length <= 1) return;
+    const next = items[(currentIdx + 1) % items.length];
+    onSelectFeatured(next.id);
+    setTick((t) => t + 1);
+  };
+
+  useEffect(() => {
+    if (paused || hovered || items.length <= 1) return;
+    const timer = window.setInterval(() => {
+      const idx = items.findIndex((i) => i.id === featuredItem.id);
+      const next = items[(idx + 1) % items.length];
+      if (next) onSelectFeatured(next.id);
+      setTick((t) => t + 1);
+    }, ROTATION_MS);
+    return () => window.clearInterval(timer);
+  }, [paused, hovered, items, featuredItem.id, onSelectFeatured]);
+
   const statusInfo = STATUS_META[featuredItem.status];
   const topPicks = items.slice(0, 6);
 
   return (
-    <section className="relative min-h-[82vh] md:min-h-[86vh] w-full flex flex-col justify-end pt-28 pb-10 overflow-hidden">
+    <section
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="relative min-h-[82vh] md:min-h-[86vh] w-full flex flex-col justify-end pt-28 pb-10 overflow-hidden"
+    >
       {/* Ambient full-bleed backdrop */}
       <AnimatePresence mode="wait">
         <motion.div
@@ -47,10 +99,10 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = getFallbackPosterSvg(featuredItem.titlePt);
             }}
-            className="w-full h-full object-cover object-center opacity-40 blur-2xl scale-110"
+            className="w-full h-full object-cover object-center opacity-35 blur-2xl scale-110"
           />
-          {/* Subtle crisp right-side artistic poster bleed on desktop */}
-          <div className="hidden lg:block absolute right-0 top-0 bottom-0 w-[52%] overflow-hidden opacity-55">
+          {/* Crisp right-side artistic poster bleed on desktop */}
+          <div className="hidden lg:block absolute right-0 top-0 bottom-0 w-[52%] overflow-hidden opacity-50">
             <img
               src={featuredItem.backdropUrl || featuredItem.posterUrl}
               alt=""
@@ -59,16 +111,38 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
               }}
               className="w-full h-full object-cover object-center scale-105"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#08080a] via-[#08080a]/60 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0a0d16] via-[#0a0d16]/55 to-transparent" />
           </div>
-          {/* Vignette & seamless bottom fade */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#08080a] via-[#08080a]/55 to-[#08080a]/70" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#08080a] via-[#08080a]/75 to-transparent" />
+          {/* Vignette & smooth fade into lighter gradient background below */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#111624] via-[#0a0d16]/50 to-[#07090f]/75" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#090c14]/95 via-[#0a0d16]/65 to-transparent" />
         </motion.div>
       </AnimatePresence>
 
+      {/* Subtle Side Rotation Arrows */}
+      {items.length > 1 && (
+        <>
+          <button
+            onClick={goPrev}
+            aria-label="Anterior destaque"
+            title="Anterior"
+            className="hidden sm:flex absolute left-3 md:left-5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 md:w-10 md:h-10 rounded-full bg-black/35 hover:bg-[#e5b454] border border-white/15 hover:border-[#e5b454] text-[#f5f2eb] hover:text-[#08080a] backdrop-blur-md items-center justify-center transition-all opacity-65 hover:opacity-100 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 md:w-5 md:h-5" />
+          </button>
+          <button
+            onClick={goNext}
+            aria-label="Próximo destaque"
+            title="Próximo"
+            className="hidden sm:flex absolute right-3 md:right-5 top-1/2 -translate-y-1/2 z-20 w-9 h-9 md:w-10 md:h-10 rounded-full bg-black/35 hover:bg-[#e5b454] border border-white/15 hover:border-[#e5b454] text-[#f5f2eb] hover:text-[#08080a] backdrop-blur-md items-center justify-center transition-all opacity-65 hover:opacity-100 cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
+          </button>
+        </>
+      )}
+
       {/* Main Content */}
-      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-5 md:px-10">
+      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-5 sm:px-14 md:px-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
           {/* Left Editorial Column */}
           <div className="lg:col-span-8 space-y-6">
@@ -84,11 +158,15 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                 {/* Eyebrow pills */}
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e5b454]/14 border border-[#e5b454]/30 text-[#f0cb7a] font-mono text-[10px] uppercase tracking-[0.18em]">
-                    <Sparkles className="w-3 h-3" />
-                    {featuredItem.rank
-                      ? `Destaque #${String(featuredItem.rank).padStart(2, '0')} da Sua Lista`
-                      : featuredItem.type === 'series'
+                    {featuredItem.type === 'series' ? (
+                      <Tv className="w-3 h-3" />
+                    ) : (
+                      <Sparkles className="w-3 h-3" />
+                    )}
+                    {featuredItem.type === 'series'
                       ? 'Série em Destaque'
+                      : featuredItem.rank
+                      ? `Destaque #${String(featuredItem.rank).padStart(2, '0')} · Filme`
                       : 'Filme em Destaque'}
                   </span>
                   <span
@@ -98,7 +176,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                   >
                     {featuredItem.platform}
                   </span>
-                  <span className="font-mono text-[11px] text-[#9898a3] tabular-nums">
+                  <span className="font-mono text-[11px] text-[#b8bcc8] tabular-nums">
                     {featuredItem.year}
                   </span>
                 </div>
@@ -109,7 +187,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                     {featuredItem.titlePt}
                   </h1>
                   {featuredItem.titleOriginal !== featuredItem.titlePt && (
-                    <p className="font-editorial italic text-xl md:text-2xl text-[#b6b4ad]">
+                    <p className="font-editorial italic text-xl md:text-2xl text-[#c5c8d2]">
                       {featuredItem.titleOriginal}
                     </p>
                   )}
@@ -117,21 +195,24 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
 
                 {/* Metadata ribbon */}
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#d5d2cb]">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#f5c518] text-[#08080a] font-mono font-bold text-xs tabular-nums">
-                    IMDb {featuredItem.imdbRating.toFixed(1)}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[#c7c5bf]">
+                  {featuredItem.imdbRating > 0 && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#f5c518] text-[#08080a] font-mono font-bold text-xs tabular-nums">
+                      IMDb {featuredItem.imdbRating.toFixed(1)}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 text-[#d4d6de]">
                     <Clock className="w-3.5 h-3.5 text-[#e5b454]" />
                     {featuredItem.runtimeLabel}
                   </span>
-                  <span className="text-[#c7c5bf]">
-                    Dir. <span className="text-[#f5f2eb] font-medium">{featuredItem.directorOrCreator}</span>
+                  <span className="text-[#c7cad4]">
+                    {featuredItem.type === 'series' ? 'Criação' : 'Dir.'}{' '}
+                    <span className="text-[#f5f2eb] font-medium">{featuredItem.directorOrCreator}</span>
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {featuredItem.genres.slice(0, 3).map((g) => (
                       <span
                         key={g}
-                        className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] text-[#cfccc6]"
+                        className="px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.12] text-[11px] text-[#dedee6]"
                       >
                         {g}
                       </span>
@@ -140,7 +221,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                 </div>
 
                 {/* Synopsis */}
-                <p className="text-sm md:text-base text-[#cbc9c3] leading-relaxed max-w-2xl line-clamp-3">
+                <p className="text-sm md:text-base text-[#d5d7df] leading-relaxed max-w-2xl line-clamp-3">
                   {featuredItem.synopsis}
                 </p>
 
@@ -155,7 +236,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                   </button>
                   <button
                     onClick={() => onOpenDetail(featuredItem, false)}
-                    className="h-12 px-6 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.14] text-[#f5f2eb] text-sm font-medium flex items-center gap-2 backdrop-blur-md transition-all cursor-pointer"
+                    className="h-12 px-6 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.16] text-[#f5f2eb] text-sm font-medium flex items-center gap-2 backdrop-blur-md transition-all cursor-pointer"
                   >
                     <Info className="w-4 h-4" />
                     Ficha Completa
@@ -163,7 +244,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                   <button
                     onClick={() => onCycleStatus(featuredItem.id)}
                     className={`h-12 px-5 rounded-full border text-xs font-medium flex items-center gap-2 backdrop-blur-md transition-all cursor-pointer ${statusInfo.badgeClass}`}
-                    title="Clique para alternar status"
+                    title="Clique para alternar status (Assistindo → Já Assisti)"
                   >
                     {featuredItem.status === 'watched' ? (
                       <Check className="w-4 h-4" />
@@ -174,6 +255,26 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                     )}
                     {statusInfo.label}
                   </button>
+
+                  {/* Mobile arrows next to actions */}
+                  {items.length > 1 && (
+                    <div className="flex sm:hidden items-center gap-1.5 ml-auto">
+                      <button
+                        onClick={goPrev}
+                        aria-label="Anterior"
+                        className="w-10 h-10 rounded-full bg-white/[0.08] border border-white/[0.14] flex items-center justify-center text-[#f5f2eb]"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={goNext}
+                        aria-label="Próximo"
+                        className="w-10 h-10 rounded-full bg-white/[0.08] border border-white/[0.14] flex items-center justify-center text-[#f5f2eb]"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             </AnimatePresence>
@@ -211,8 +312,29 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
           </div>
         </div>
 
+        {/* 10s Auto-Rotation Progress Line */}
+        {items.length > 1 && (
+          <div className="mt-10 flex items-center gap-3">
+            <div className="flex-1 h-[2px] rounded-full bg-white/[0.12] overflow-hidden">
+              {!paused && !hovered && (
+                <motion.div
+                  key={`${featuredItem.id}-${tick}`}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: ROTATION_MS / 1000, ease: 'linear' }}
+                  style={{ transformOrigin: '0% 50%' }}
+                  className="h-full w-full bg-gradient-to-r from-[#e5b454]/60 via-[#e5b454] to-[#f5d07a]"
+                />
+              )}
+            </div>
+            <span className="font-mono text-[10px] text-[#9aa0b0] tabular-nums shrink-0">
+              {String(currentIdx + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
+            </span>
+          </div>
+        )}
+
         {/* Bottom strip: Quick Spotlight Switcher + Stats */}
-        <div className="mt-12 pt-6 border-t border-white/[0.08] flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+        <div className="mt-5 pt-5 border-t border-white/[0.1] flex flex-col xl:flex-row xl:items-center justify-between gap-6">
           {/* Quick spotlight selectors */}
           <div
             className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 xl:pb-0 pr-8 min-w-0 flex-1"
@@ -221,7 +343,7 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
               maskImage: 'linear-gradient(to right, black 90%, transparent 100%)',
             }}
           >
-            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6e6e78] mr-1 shrink-0">
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8d93a6] mr-1 shrink-0">
               Destaques
             </span>
             {topPicks.map((item) => {
@@ -229,11 +351,14 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
               return (
                 <button
                   key={item.id}
-                  onClick={() => onSelectFeatured(item.id)}
+                  onClick={() => {
+                    onSelectFeatured(item.id);
+                    setTick((t) => t + 1);
+                  }}
                   className={`flex items-center gap-2.5 pl-1.5 pr-3.5 py-1.5 rounded-full border text-left transition-all shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-white/[0.12] border-[#e5b454]/50 text-[#f5f2eb]'
-                      : 'bg-white/[0.03] border-white/[0.07] text-[#9898a3] hover:text-[#f5f2eb] hover:bg-white/[0.07]'
+                      ? 'bg-white/[0.14] border-[#e5b454]/60 text-[#f5f2eb]'
+                      : 'bg-white/[0.04] border-white/[0.1] text-[#b4b9c7] hover:text-[#f5f2eb] hover:bg-white/[0.09]'
                   }`}
                 >
                   <img
@@ -245,9 +370,11 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
                     className="w-6 h-6 rounded-full object-cover"
                   />
                   <span className="text-xs font-medium max-w-[130px] truncate">{item.titlePt}</span>
-                  <span className="font-mono text-[10px] text-[#e5b454] tabular-nums">
-                    {item.imdbRating.toFixed(1)}
-                  </span>
+                  {item.imdbRating > 0 && (
+                    <span className="font-mono text-[10px] text-[#e5b454] tabular-nums">
+                      {item.imdbRating.toFixed(1)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -257,26 +384,26 @@ export const HeroSpotlight: React.FC<HeroSpotlightProps> = ({
           <div className="flex items-center gap-6 shrink-0 font-mono text-[11px]">
             <div>
               <span className="text-[#f5f2eb] font-semibold text-sm tabular-nums">{totalStats.movies}</span>
-              <span className="text-[#7d7d88] ml-1.5">filmes</span>
+              <span className="text-[#969cae] ml-1.5">filmes</span>
             </div>
             <div>
               <span className="text-[#f5f2eb] font-semibold text-sm tabular-nums">{totalStats.series}</span>
-              <span className="text-[#7d7d88] ml-1.5">séries</span>
+              <span className="text-[#969cae] ml-1.5">séries</span>
             </div>
             <div className="flex items-center gap-1">
               <Star className="w-3.5 h-3.5 text-[#f5c518] fill-[#f5c518]" />
               <span className="text-[#f5f2eb] font-semibold text-sm tabular-nums">{totalStats.avgImdb}</span>
-              <span className="text-[#7d7d88] ml-0.5">média</span>
+              <span className="text-[#969cae] ml-0.5">média</span>
             </div>
             <div className="hidden sm:block">
               <span className="text-[#f5f2eb] font-semibold text-sm tabular-nums">
                 {formatTotalHours(items)}
               </span>
-              <span className="text-[#7d7d88] ml-1.5">duração</span>
+              <span className="text-[#969cae] ml-1.5">restantes</span>
             </div>
             <div className="hidden md:block">
               <span className="text-emerald-400 font-semibold text-sm tabular-nums">{totalStats.watched}</span>
-              <span className="text-[#7d7d88] ml-1.5">vistos</span>
+              <span className="text-[#969cae] ml-1.5">vistos</span>
             </div>
           </div>
         </div>
