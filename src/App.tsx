@@ -39,12 +39,21 @@ export function App() {
       if (saved) {
         const parsed = JSON.parse(saved) as MediaItem[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((it) => ({
-            ...it,
-            posterUrl: it.posterUrl?.startsWith('/images/')
-              ? it.posterUrl.slice(1)
-              : it.posterUrl,
-          }));
+          const normalized = parsed.map((it) => {
+            const initialMatch = INITIAL_ITEMS.find((init) => init.id === it.id);
+            return {
+              ...it,
+              posterUrl: it.posterUrl?.startsWith('/images/')
+                ? it.posterUrl.slice(1)
+                : it.posterUrl,
+              // Refresh enriched synopsis for existing default items while preserving all user state!
+              synopsis: initialMatch ? initialMatch.synopsis : it.synopsis,
+            };
+          });
+          // Merge any newly added movies/series from INITIAL_ITEMS without losing user statuses!
+          const savedIds = new Set(normalized.map((it) => it.id));
+          const missingNew = INITIAL_ITEMS.filter((init) => !savedIds.has(init.id));
+          return [...normalized, ...missingNew];
         }
       }
     } catch {
